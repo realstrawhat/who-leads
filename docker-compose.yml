@@ -1,0 +1,38 @@
+# Start everything:  docker compose up --build   ->  http://localhost:8080
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      CONFIG_PATH: /config/config.yml
+      CONDITION: ${CONDITION:-}          # optional override of config.yml
+      LLM_API_KEY: ${LLM_API_KEY:-}      # optional; scripted bots without it
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      ADMIN_KEY: ${ADMIN_KEY:-admin}
+      SEED: ${SEED:-}
+    volumes:
+      - ./config.yml:/config/config.yml:ro   # edit config.yml, then restart backend
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:

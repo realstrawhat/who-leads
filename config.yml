@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------
+# Experiment configuration
+# Switch condition by changing ONE line below (or set the CONDITION
+# env var:  CONDITION=one_human_two_ai docker compose up --build)
+# ------------------------------------------------------------------
+
+condition: two_humans_one_ai
+
+# Each condition lists the 3 seats. Labels (Player A/B/C) are shuffled
+# per session, so the AI is not always "Player C".
+conditions:
+  three_humans:      [human, human, human]
+  two_humans_one_ai: [human, human, ai]
+  one_human_two_ai:  [human, ai, ai]
+
+experiment:
+  num_rounds: 2
+  discussion_seconds: 60        # chat time per round
+  voting_seconds: 20            # max time to vote (ends early if everyone voted)
+  round_feedback_seconds: 6     # how long round results are shown between rounds
+  show_intermediate_results: true
+  allow_self_vote: true
+  shuffle_labels: true
+  max_message_length: 280
+
+ai:
+  # Any OpenAI-compatible chat API works (OpenAI, Groq, OpenRouter,
+  # Ollama, Gemini/Anthropic compat endpoints). The key is read from
+  # the LLM_API_KEY env var (.env file). Without a key, AI players use
+  # a built-in scripted fallback so the app always runs.
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+  temperature: 0.9
+  request_timeout_seconds: 8
+  max_messages_per_round: 3              # bots also hold back if they talked most
+  first_message_delay_seconds: [4, 12]   # random wait before first message
+  think_time_median_seconds: 2.0         # typical pause before replying (log-normal:
+                                         # usually quick, sometimes slow, like people)
+  reading_chars_per_second: 25           # time to read the message being answered
+  max_reaction_seconds: 10               # cap on reading + thinking
+  quiet_gap_seconds: [12, 20]            # speak again if nobody replies for this long
+  typing_chars_per_second: 5.5           # ~1 word/sec, like the Time to Talk agent (Eckhaus et al., 2025)
+  vote_delay_seconds: [2, 12]           # spread out: everyone sees "voted" stamps, so fast bots would stand out
