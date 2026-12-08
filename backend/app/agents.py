@@ -24,11 +24,12 @@ from typing import TYPE_CHECKING, Protocol
 
 from .config import AICfg
 from .humanize import SLANG, Style, drop_questions, humanize, limit_slang, too_similar
-from .lines import (ACCUSED, AGREE_NO, AGREE_YES, AS_SELF, CONCEDE, EMOTIONAL, FOODS, FOREIGN,
-    GIBBERISH, JOKE, KNOWLEDGE, MATH_ANSWER, MATH_REFUSE, OPENERS, OPINION, OTHER_PITCH,
-    REACTIONS, REASONS, ROUND2, ROUND2_LEADER, RUDE, SAY_REFUSE, SAY_WORD, SELF_PITCH,
-    SHORT_OTHER, SHORT_R2, SHORT_SELF, SMALL_TALK, STRANGE, STUDIES, TIME_PRESSURE, WANT_NO,
-    WANT_YES)
+from .lines import (ACCUSED, AGREE_NO, AGREE_YES, AS_SELF, CHALLENGE, CHALLENGE_SELF, CONCEDE,
+    EMOTIONAL, ENDORSED_DECLINE, ENDORSED_ME, ENDORSE_AGREE, ENDORSE_COUNTER, ENDORSE_COUNTER_SELF, FOODS,
+    FOREIGN, GIBBERISH, JOKE, KNOWLEDGE, MATH_ANSWER, MATH_REFUSE, OPENERS, OPINION,
+    OTHER_PITCH, REACTIONS, REASONS, ROUND2, ROUND2_LEADER, RUDE, SAY_REFUSE, SAY_WORD,
+    SELF_PITCH, SHORT_OTHER, SHORT_R2, SHORT_SELF, SMALL_TALK, STRANGE, STUDIES, SUPPORT,
+    TIME_PRESSURE, WANT_NO, WANT_YES)
 from .understand import (BOT_QUESTION, INTENTS, MATH_RE, NEGATIVE, PITCH_RE, POSITIVE, SAY_RE,
     STRANGE_RE, WANT_RE, is_bot_probe, named_players)
 from .voting import clear_leader
@@ -150,9 +151,9 @@ if someone asks if you're a bot, brush it off like a normal person
 # have no message at all, and talkativeness ranges ~9x between quiet and chatty
 # people. Our bots answered ~95% when named, almost never went quiet and all
 # talked about the same amount.
-AFK_CHANCE = 0.15     # per round: looks away (phone, other tab) for a while
-QUIET_ROUND = 0.10    # per round: barely engaged, says at most one thing
-DISTRACTED = 0.12     # per reply: an extra pause of a few seconds
+AFK_CHANCE = 0.04     # per round: looks away (phone, other tab) for a while
+QUIET_ROUND = 0.04    # per round: barely engaged, says at most one thing
+DISTRACTED = 0.04     # per reply: an extra pause of a few seconds
 
 class AIAgent:
     def __init__(
@@ -178,7 +179,7 @@ class AIAgent:
         self._exact = False                # next message must not get a typo
         self._recent_others: list[str] = []
         # chattiness this session: log-normal around the persona's level
-        self._talk = min(1.8, max(0.3, persona.talk * rng.lognormvariate(0, 0.45)))
+        self._talk = min(1.5, max(0.7, persona.talk * rng.lognormvariate(0, 0.25)))
         self._mood = 1.0                     # per round, see discuss()
         self._afk: tuple[float, float] | None = None
         # a few made-up facts, fixed for this session so repeated questions get the
@@ -508,8 +509,7 @@ class AIAgent:
         if trigger and addressed and (self._challenge(trigger) or self._probed(trigger)
                                       or self._accused(trigger)):
             return self.rng.random() < 0.9  # a test or accusation aimed at you: nearly always
-        asked_me = addressed and trigger and "?" in trigger["text"]
-        if mine >= self._cap + (1 if asked_me else 0):
+        if mine >= self._cap + (2 if addressed else 0):  # being named can go over the cap
             return False
         others = [l for l in s.labels if l != self.label]
         other_avg = sum(
@@ -517,18 +517,22 @@ class AIAgent:
         ) / len(others)
 
         talk = self._talk * self._mood  # this session's chattiness x this round's mood
-        if trigger is None:  # silence: someone may break it
-            p = 0.55 * talk
-        elif addressed:  # "player B what do you think": usually, not always (real: ~66% in 20s)
-            p = 0.8 * (0.6 + 0.4 * min(talk, 1.5))
+        # tuned for a lively 60-second round: in play-tests, quieter settings made
+        # the bots feel slow and absent
+        if trigger is None:  # silence: someone breaks it
+            p = 0.7 * talk
+        elif addressed:  # "player B what do you think"
+            p = 0.95
         elif self._challenge(trigger) or self._probed(trigger):
-            p = 0.45 * talk  # "someone say potato", "is anyone here an ai?"
+            p = 0.6 * talk  # "someone say potato", "is anyone here an ai?"
         elif self._aimed_elsewhere(trigger) and "?" in trigger["text"]:
-            p = 0.12 * talk  # a question aimed at someone else: mostly let them answer
+            p = 0.15 * talk  # a question aimed at someone else: mostly let them answer
         elif "?" in trigger["text"]:  # question to the group
-            p = 0.4 * talk
+            p = 0.65 * talk
+        elif PITCH_RE.search(trigger["text"]) or named_players(trigger["text"]):
+            p = 0.75 * talk  # someone pitched themselves or backed a player: react to it
         else:
-            p = 0.25 * talk
+            p = 0.5 * talk
         if trigger and not addressed and any(
                 m["id"] > trigger["id"] and m["sender"] not in (self.label, trigger["sender"])
                 for m in s.messages[-6:]):
@@ -695,7 +699,7 @@ class AIAgent:
             text = raw.strip() or "?"
         # now and then an "!" or a short message in caps, like real chats (4% each)
         r = self.rng.random()
-        if r < 0.04 and len(text.split()) <= 3:
+        if r < 0.04 and len(text.split()) <= 2:  # "SAME", "YES": a whole sentence in caps reads as shouting
             text = text.upper()
         elif r < 0.08 and text[-1:] not in "?!":
             text += "!"
@@ -753,6 +757,28 @@ class AIAgent:
             pool = ACCUSED
         elif intent:
             return self._intent_reply(intent, trigger, p, round_no, time_left)
+        elif trigger and trigger["sender"] != self.label and PITCH_RE.search(trigger["text"]):
+            # "I can do it": back them (and vote for them) or push back
+            who = trigger["sender"]
+            if who == p or (p != self.label and self.rng.random() < 0.35):
+                self.preference = p = who
+                self._committed = round_no
+                return self._pick(SUPPORT).format(w=who)
+            return self._pick(CHALLENGE_SELF if p == self.label else CHALLENGE).format(p=p)
+        elif trigger and trigger["sender"] != self.label and "?" not in trigger["text"] \
+                and (backed := [x for x in named_players(trigger["text"]) if x != trigger["sender"]]) \
+                and POSITIVE.search(trigger["text"]) and not NEGATIVE.search(trigger["text"]):
+            # "B should do it": agree if that's who this bot backs, otherwise counter
+            who = backed[0]
+            if who == p:
+                return self._pick(ENDORSE_AGREE).format(w="me" if who == self.label else who)
+            if who == self.label:
+                # accept and mean it (back yourself and vote for it), or decline
+                if p == self.label or self.rng.random() < 0.5:
+                    self.preference, self._committed = self.label, round_no
+                    return self._pick(ENDORSED_ME)
+                return self._pick(ENDORSED_DECLINE).format(p=p)
+            return self._pick(ENDORSE_COUNTER_SELF if p == self.label else ENDORSE_COUNTER).format(p=p)
         elif trigger and self._addressed(trigger) and "?" in trigger["text"]:
             # a direct question gets an actual answer, not "ok makes sense"
             if WANT_RE.search(trigger["text"]) and not re.search(r"\bwho\b", trigger["text"], re.I):

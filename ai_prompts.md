@@ -21,6 +21,7 @@ Claude Code also started one web-fetch sub-agent to read two papers (Jones & Ber
 8. I corrected it where its ideas would look fake to a real participant: bots replied to everything and too systematically, so I asked for more silence and AFK moments; then it made bots say "sorry was afk", which I rejected as too obvious.
 9. Finally I had it re-read the assessment and the hiring email and tidy up for them: split the bot code into clear modules, fix a demo-breaking nginx bug, update this log and the README.
 10. I pushed back on the UI twice. The brief is mainly the app, so I had it research fast-paced voting games (Among Us meetings, Kahoot, Jackbox) and redesign for a one-minute round: quick replies, a ring timer, live "voted" stamps, a pick-then-lock vote and vote tokens, in calm muted colours instead of loud ones.
+11. I play-tested it myself and rejected two things: the game look ("kids design") and slow, passive bots. So it became a plain, technical research-tool UI, and the bots were tuned to reply in about 3 seconds and react to what's said. After reading the job posting I also had it add a telemetry `events` log (phase changes, latencies), since behavioural logging is part of the role.
 
 ## All prompts (verbatim, in order)
 
@@ -133,5 +134,22 @@ Prompts 23-25 were about my laptop, not the project; they are kept so the log is
     > https://github.com/realstrawhat/daypass also push it to get up in this format and also make a video with audio explanation so I can just get the reference yeah with all your speech by the way with good animation and stuff high-end everything high-end
     > GitHub push
     > Oh, the colors are too poppy and looks shit.
+
+41. *(link to the job posting on the TU Berlin job portal)*
+    > read this btw just incase
+    > Yo, I want like a very technical and straight to point design, not like very gaming design. I just want good design, not shit design. That's very professional and shit. This is like kids design.
+    > I think the bot's logic is like too much. They're like very slow at replying. I don't know why. Not sure. Because they're like super dumb. It's not even like a good conversation.
+    > make a detailed video explaining everything so I can be prepared for the interview, like A to Z, you know. Even if they ask me everything, I should know. So make a video explaining everything, detailed video with voiceover and everything stuff, and give it to me.
+    > Yo, I think the remote control is running on mobile data, so don't use much mobile data, please. I mean Wi-Fi hotspot.
+
+42. > Contours after limit reset lol
+
+43. > where is video location
+
+44. > where is dir of this project btw
+
+45. > wait is there any  virus runnig on my pc? why my camera turned on real quick ?????
+
+46. > dw im on wifi rn dw about data
 
 <!-- Keep adding every new prompt below, including ones from other tools. -->

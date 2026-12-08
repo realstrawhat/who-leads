@@ -93,6 +93,7 @@ class GameSession:
         self._all_voted = asyncio.Event()
         self._t0: float | None = None
         self._chat_times: dict[str, list[float]] = {}  # per player, for the rate limit
+        self._phase_started: float | None = None
 
     # ---- properties the agents read
     @property
@@ -161,6 +162,18 @@ class GameSession:
             "result": self.result,
         }
 
+    async def log_event(self, kind: str, **data) -> None:
+        """Telemetry for analysis (server-side only, never sent to browsers):
+        what happened, when, and how long after the phase started."""
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        await self.store.add_event({
+            "session_id": self.id, "type": kind, "phase": self.phase, "round": self.round,
+            "t": round(now - (self._t0 or now), 3),
+            "since_phase_ms": int((now - self._phase_started) * 1000) if self._phase_started else None,
+            "ts": now_iso(), **data,
+        })
+
     async def broadcast_state(self) -> None:
         await asyncio.gather(
             *(s.conn.send(self.snapshot(s.label)) for s in self.seats.values() if s.conn)
@@ -194,8 +207,12 @@ class GameSession:
             "round": self.round,
             "t": round(loop.time() - (self._t0 or loop.time()), 2),
         }
+        prev = self.messages[-1] if self.messages else None
         self.messages.append(msg)
         await self._broadcast({"type": "chat", "message": msg})
+        await self.log_event(
+            "message", sender=sender, sender_kind=self.seats[sender].kind, chars=len(text),
+            since_prev_message_ms=int((msg["t"] - prev["t"]) * 1000) if prev else None)
         for seat in self.seats.values():
             if seat.agent:
                 seat.agent.notify(msg)
@@ -212,6 +229,7 @@ class GameSession:
         if self.phase != "voting" or voter in self.votes[-1]:
             return
         self.votes[-1][voter] = target
+        await self.log_event("vote", voter=voter, voter_kind=self.seats[voter].kind, target=target)
         await self.store.add_vote(
             {"session_id": self.id, "round": self.round, "voter": voter, "target": target,
              "voter_kind": self.seats[voter].kind, "ts": now_iso()}
@@ -265,6 +283,8 @@ class GameSession:
         loop = asyncio.get_running_loop()
         self.phase = phase
         self.phase_ends_at = loop.time() + seconds if seconds else None
+        self._phase_started = loop.time()
+        await self.log_event("phase_start", duration_s=seconds)
         await self.broadcast_state()
 
     async def _discussion(self, r: int) -> None:
@@ -338,6 +358,7 @@ class Lobby:
             if token and token in self.tokens:  # reconnect (e.g. page reload)
                 session, label = self.tokens[token]
                 session.seats[label].conn = conn
+                await session.log_event("reconnect", player=label)
             else:
                 if self.waiting is None:
                     self.waiting = GameSession(self.cfg, self.store, self.agent_factory, self.rng)
@@ -346,6 +367,7 @@ class Lobby:
                 seat = session.add_human(conn)
                 token, label = seat.token, seat.label
                 self.tokens[token] = (session, label)
+                await session.log_event("join", player=label)
                 if session.is_full:
                     self.waiting = None
                     session.phase = "starting"  # seats are now locked
@@ -359,6 +381,7 @@ class Lobby:
         if seat.conn is not conn:
             return  # already replaced by a newer connection
         seat.conn = None
+        asyncio.get_running_loop().create_task(session.log_event("disconnect", player=label))
         if session.phase == "waiting":  # free the slot for someone else
             self.tokens.pop(seat.token, None)
             session.release_seat(label)

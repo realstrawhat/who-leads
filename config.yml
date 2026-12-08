@@ -32,12 +32,12 @@ ai:
   model: gpt-4o-mini
   temperature: 0.9
   request_timeout_seconds: 8
-  max_messages_per_round: 3              # bots also hold back if they talked most
-  first_message_delay_seconds: [4, 12]   # random wait before first message
-  think_time_median_seconds: 2.0         # typical pause before replying (log-normal:
+  max_messages_per_round: 5              # bots also hold back if they talked most
+  first_message_delay_seconds: [2, 7]   # random wait before first message
+  think_time_median_seconds: 1.2         # typical pause before replying (log-normal:
                                          # usually quick, sometimes slow, like people)
-  reading_chars_per_second: 25           # time to read the message being answered
-  max_reaction_seconds: 10               # cap on reading + thinking
-  quiet_gap_seconds: [12, 20]            # speak again if nobody replies for this long
-  typing_chars_per_second: 5.5           # ~1 word/sec, like the Time to Talk agent (Eckhaus et al., 2025)
+  reading_chars_per_second: 30           # time to read the message being answered
+  max_reaction_seconds: 6               # cap on reading + thinking
+  quiet_gap_seconds: [5, 9]            # speak again if nobody replies for this long
+  typing_chars_per_second: 7.5           # a quick typist (Time to Talk used ~1 word/s; that felt slow in play-tests)
   vote_delay_seconds: [2, 12]           # spread out: everyone sees "voted" stamps, so fast bots would stand out

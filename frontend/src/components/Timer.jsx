@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-// Ring countdown. The server only sends "time left", so the ring's full circle
-// is whatever was left when this phase's deadline first arrived.
-const R = 26;
-const C = 2 * Math.PI * R;
-
+// mm:ss countdown + a thin progress line. The server only sends "time left",
+// so the line's full length is whatever was left when this deadline arrived.
 export default function Timer({ deadline }) {
   const [now, setNow] = useState(Date.now());
   const total = useRef({ deadline: null, ms: 1 });
@@ -13,28 +10,21 @@ export default function Timer({ deadline }) {
     return () => clearInterval(id);
   }, []);
 
-  if (!deadline) return <div className="ring" />;
+  if (!deadline) return null;
   if (total.current.deadline !== deadline) {
     total.current = { deadline, ms: Math.max(1, deadline - Date.now()) };
   }
   const left = Math.max(0, deadline - now);
   const secs = Math.ceil(left / 1000);
-  const frac = left / total.current.ms;
-  const urgent = secs <= 10;
+  const low = secs <= 10;
   return (
-    <div className={`ring ${urgent ? "urgent" : ""}`} role="timer" aria-label={`${secs} seconds left`}>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="ring-track" cx="32" cy="32" r={R} />
-        <circle
-          className="ring-fill"
-          cx="32"
-          cy="32"
-          r={R}
-          strokeDasharray={C}
-          strokeDashoffset={C * (1 - frac)}
-        />
-      </svg>
-      <span className="ring-secs">{secs}</span>
-    </div>
+    <>
+      <span className={`timer ${low ? "low" : ""}`} role="timer" aria-label={`${secs} seconds left`}>
+        {String(Math.floor(secs / 60)).padStart(2, "0")}:{String(secs % 60).padStart(2, "0")}
+      </span>
+      <span className={`timeline ${low ? "low" : ""}`} aria-hidden="true">
+        <span style={{ transform: `scaleX(${left / total.current.ms})` }} />
+      </span>
+    </>
   );
 }

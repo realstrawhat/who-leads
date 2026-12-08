@@ -29,13 +29,13 @@ class AICfg:
     model: str = "gpt-4o-mini"
     temperature: float = 0.9
     request_timeout_seconds: float = 8
-    max_messages_per_round: int = 3
-    first_message_delay_seconds: tuple[float, float] = (4, 12)
-    think_time_median_seconds: float = 2.0   # log-normal "thinking" before a reply
-    reading_chars_per_second: float = 25     # time to read the message being answered
-    max_reaction_seconds: float = 10         # cap on reading + thinking
-    quiet_gap_seconds: tuple[float, float] = (12, 20)
-    typing_chars_per_second: float = 5.5     # ~1 word/sec (Time to Talk, Eckhaus et al. 2025)
+    max_messages_per_round: int = 5
+    first_message_delay_seconds: tuple[float, float] = (2, 7)
+    think_time_median_seconds: float = 1.2   # log-normal "thinking" before a reply
+    reading_chars_per_second: float = 30     # time to read the message being answered
+    max_reaction_seconds: float = 6         # cap on reading + thinking
+    quiet_gap_seconds: tuple[float, float] = (5, 9)
+    typing_chars_per_second: float = 7.5     # a quick typist
     vote_delay_seconds: tuple[float, float] = (2, 12)
     api_key: str | None = None
 

@@ -236,3 +236,19 @@ def test_everyone_sees_who_voted_but_not_for_whom(monkeypatch):
         assert set(m["voted"]) <= set(session.labels)
         # only your own choice is ever sent to you
         assert m["my_vote"] in (None, a.target or a.label)
+
+
+def test_telemetry_events_are_logged_server_side_only(monkeypatch):
+    cfg = fast_config(monkeypatch, "two_humans_one_ai")
+    a, b = FakeBrowser(), FakeBrowser()
+    session, store = asyncio.run(play(cfg, [a, b]))
+    kinds = [e["type"] for e in store.events]
+    assert kinds.count("join") == 2
+    phases = [e["phase"] for e in store.events if e["type"] == "phase_start"]
+    assert phases[:3] == ["discussion", "voting", "round_result"] and phases[-1] == "finished"
+    assert kinds.count("vote") == 6 and kinds.count("message") == len(session.messages)
+    msg_events = [e for e in store.events if e["type"] == "message"]
+    assert all(e["since_phase_ms"] is not None for e in msg_events)
+    assert all("sender_kind" in e for e in msg_events)
+    # telemetry (which includes human/AI) never reaches the browser
+    assert "sender_kind" not in repr(a.inbox) and "voter_kind" not in repr(a.inbox)

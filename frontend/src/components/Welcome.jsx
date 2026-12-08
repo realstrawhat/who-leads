@@ -1,42 +1,27 @@
 export default function Welcome({ onJoin }) {
   return (
-    <main className="screen welcome">
-      <div className="welcome-top">
-        <div className="seats" aria-hidden="true">
-          {["A", "B", "C"].map((p) => (
-            <span key={p} className={`seat p-${p}`}>{p}</span>
-          ))}
-        </div>
-        <h1 className="title">Who leads?</h1>
+    <main className="page">
+      <div className="card">
+        <p className="eyebrow">Group decision study</p>
+        <h1>Choose a Decision Maker</h1>
         <p className="lead">
-          Three players, two quick rounds of chat. Then you vote on who becomes the Decision
+          You will chat with two other participants and vote on who should be the Decision
           Maker for a later task.
         </p>
-      </div>
-
-      <ol className="flow">
-        <li>
-          <span className="flow-n">1</span>
-          <b>Chat</b>
-          <span>60 seconds</span>
-        </li>
-        <li>
-          <span className="flow-n">2</span>
-          <b>Vote</b>
-          <span>after each round</span>
-        </li>
-        <li>
-          <span className="flow-n">3</span>
-          <b>Reveal</b>
-          <span>after round 2</span>
-        </li>
-      </ol>
-
-      <div className="welcome-bottom">
-        <button className="btn primary big" onClick={onJoin}>
-          Join a game
+        <dl className="facts">
+          <dt>Rounds</dt>
+          <dd>2 rounds of discussion, 60 seconds each</dd>
+          <dt>Voting</dt>
+          <dd>After each round; the second vote decides</dd>
+          <dt>Result</dt>
+          <dd>Shown to everyone at the end</dd>
+          <dt>Identity</dt>
+          <dd>Everyone appears as Player A, B or C</dd>
+        </dl>
+        <button className="btn primary full" onClick={onJoin}>
+          Join session
         </button>
-        <p className="fine">You'll appear as Player A, B or C. Keep personal details to yourself.</p>
+        <p className="hint">Please don't share personal details in the chat.</p>
       </div>
     </main>
   );

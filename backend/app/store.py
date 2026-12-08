@@ -4,6 +4,8 @@ Collections:
   sessions  - one doc per session (condition, seats incl. human/ai, rounds, result)
   messages  - every chat message
   votes     - every vote
+  events    - telemetry: phase changes, messages, votes, joins and disconnects with
+              server timestamps and latencies (time since phase start / last message)
 Writes never crash the game: errors are logged and the session continues.
 """
 from __future__ import annotations
@@ -19,6 +21,7 @@ class MemoryStore:
         self.sessions: dict[str, dict] = {}
         self.messages: list[dict] = []
         self.votes: list[dict] = []
+        self.events: list[dict] = []
 
     async def create_session(self, doc: dict) -> None:
         self.sessions[doc["_id"]] = dict(doc)
@@ -32,6 +35,9 @@ class MemoryStore:
     async def add_vote(self, doc: dict) -> None:
         self.votes.append(doc)
 
+    async def add_event(self, doc: dict) -> None:
+        self.events.append(doc)
+
     async def list_sessions(self, limit: int = 50) -> list[dict]:
         return list(self.sessions.values())[-limit:]
 
@@ -43,6 +49,7 @@ class MemoryStore:
             **s,
             "messages": [m for m in self.messages if m["session_id"] == session_id],
             "votes": [v for v in self.votes if v["session_id"] == session_id],
+            "events": [e for e in self.events if e["session_id"] == session_id],
         }
 
 
@@ -71,6 +78,9 @@ class MongoStore:
     async def add_vote(self, doc: dict) -> None:
         await self._safe(self.db.votes.insert_one(dict(doc)))
 
+    async def add_event(self, doc: dict) -> None:
+        await self._safe(self.db.events.insert_one(dict(doc)))
+
     async def list_sessions(self, limit: int = 50) -> list[dict]:
         cursor = self.db.sessions.find().sort("created_at", -1).limit(limit)
         return [doc async for doc in cursor]
@@ -86,5 +96,9 @@ class MongoStore:
         s["votes"] = [
             {k: v for k, v in m.items() if k != "_id"}
             async for m in self.db.votes.find({"session_id": session_id}).sort("ts", 1)
+        ]
+        s["events"] = [
+            {k: v for k, v in m.items() if k != "_id"}
+            async for m in self.db.events.find({"session_id": session_id}).sort("t", 1)
         ]
         return s

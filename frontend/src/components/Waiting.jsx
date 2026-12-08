@@ -9,17 +9,15 @@ export default function Waiting({ note }) {
     return () => clearInterval(id);
   }, []);
   return (
-    <main className="screen waiting">
-      <div className="seats seats-wait" aria-hidden="true">
-        {["A", "B", "C"].map((p) => (
-          <span key={p} className={`seat p-${p}`}>?</span>
-        ))}
+    <main className="page">
+      <div className="card center">
+        <span className="spinner" aria-hidden="true" />
+        <h2>{note || "Waiting for participants"}</h2>
+        <p className="lead">The session starts automatically when everyone has joined. Keep this tab open.</p>
+        <p className="mono muted">
+          {String(Math.floor(secs / 60)).padStart(2, "0")}:{String(secs % 60).padStart(2, "0")} elapsed
+        </p>
       </div>
-      <h2 className="title-md">{note || "Finding players"}</h2>
-      <p className="lead">The game starts by itself when everyone is in. Keep this tab open.</p>
-      <p className="wait-clock" aria-live="off">
-        {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
-      </p>
     </main>
   );
 }

@@ -145,14 +145,14 @@ def speak_rate(agent, view, trigger, n=2000):
 
 def test_bot_answers_more_when_addressed_and_less_when_talkative():
     bot = AIAgent("B", PERSONAS[0], AICfg(), random.Random(0), None)
-    plain = msg(1, "A", "i think C should do it")
+    plain = msg(1, "A", "ok sure")
     named = msg(1, "A", "player B what do you think")
     v = View([plain])
     assert speak_rate(bot, v, named) > speak_rate(bot, v, plain) + 0.3
     chatty = View([msg(i, "B", f"m{i}") for i in range(2)] + [plain])
     assert speak_rate(bot, chatty, plain) < speak_rate(bot, v, plain)
-    full = View([msg(i, "B", f"m{i}") for i in range(3)] + [plain])
-    assert speak_rate(bot, full, named) == 0  # message cap
+    full = View([msg(i, "B", f"m{i}") for i in range(bot._cap + 2)] + [plain])
+    assert speak_rate(bot, full, named) == 0  # message cap (being named allows 2 extra)
 
 
 def test_reaction_delay_varies_and_is_capped():
@@ -364,7 +364,7 @@ def test_lowercase_names_mid_sentence():
 def test_bots_differ_in_how_chatty_they_are():
     talks = [AIAgent("B", PERSONAS[1], AICfg(), random.Random(seed), None)._talk for seed in range(300)]
     talks.sort()
-    assert talks[30] < 0.75 and talks[270] > 1.4  # quiet and chatty "people", not one fixed level
+    assert talks[30] < 0.85 and talks[270] > 1.15  # quieter and chattier bots, not one fixed level
 
 
 def test_bot_says_nothing_while_afk(monkeypatch):
